@@ -1,60 +1,95 @@
 # Tomato Live Backend
 
-A Django REST Framework backend starter for the Tomato Live backend challenge.
+A Django REST Framework backend for a live food-ordering and delivery system.
 
-## Features implemented in this baseline
-- JWT authentication and role field
-- Customer order creation with `Idempotency-Key`
-- Legal order status transition checks
-- Rider location updates and 60-second online status
-- Nearest eligible rider offer creation with 30-second expiry
-- Capacity-checked offer acceptance
-- HMAC-SHA256 payment webhook with event deduplication
-- Order tracking JSON and a basic Server-Sent Events endpoint
-- Order-grounded support responses
-- OpenAPI/Swagger at `/docs/`
+## Features
 
-## Setup (Windows PowerShell)
+- JWT authentication and role-based access
+- Customer order creation with idempotency keys
+- Validated order status transitions
+- Rider GPS updates and 60-second online detection
+- Nearest eligible rider selection and expiring offers
+- Rider capacity checks and payment-gated offer acceptance
+- HMAC-SHA256 payment webhook verification and event deduplication
+- Order tracking snapshots and Server-Sent Events
+- Authenticated, order-grounded customer support
+- OpenAPI schema and Swagger documentation
+
+## Technology
+
+- Python and Django
+- Django REST Framework
+- PostgreSQL in deployment
+- SQLite for local development (if configured)
+- Simple JWT
+- drf-spectacular
+- Redis/Celery dependencies for future asynchronous processing
+
+## Local Setup (Windows PowerShell)
+
 ```powershell
 py -m venv venv
 .\venv\Scripts\Activate.ps1
 Copy-Item .env.example .env
 python -m pip install -r requirements.txt
-python manage.py makemigrations accounts restaurants riders orders dispatch payments
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
 ```
 
-Open `http://127.0.0.1:8000/docs/`.
+Open http://127.0.0.1:8000/docs/.
 
 ## Authentication
-Register at `POST /api/accounts/register/`, then obtain a JWT at
-`POST /api/auth/token/` using username and password. Send `Authorization: Bearer <access>`.
 
-## Key endpoints
-- `POST /api/orders/` with `Idempotency-Key`
-- `GET /api/orders/<uuid>/`
-- `POST /api/orders/<uuid>/status`
-- `POST /api/riders/<id>/location`
-- `POST /api/dispatch/riders/<id>/offers`
-- `POST /api/dispatch/riders/<id>/offers/<offer_uuid>/accept`
-- `POST /api/dispatch/orders/<uuid>/start`
-- `POST /api/payments/webhook`
-- `GET /api/tracking/orders/<uuid>/track`
-- `GET /api/tracking/orders/<uuid>/events` (SSE)
-- `POST /api/support/ask`
-- `POST /api/eval/actors`
+Register: `POST /api/accounts/register/`
 
-## Webhook signature
-Send `X-Webhook-Signature` containing the lowercase hex HMAC-SHA256 digest
-of the exact raw request body, signed with `PAYMENT_WEBHOOK_SECRET`.
-The default challenge secret is for local challenge testing only.
+Login: `POST /api/auth/token/`
 
-## Important engineering notes
-This is a runnable challenge baseline, not a claim of production readiness.
-Before submission, test all challenge-specific request/response contracts against
-the official evaluator. The SSE endpoint is a bounded polling stream; production
-deployment should use a proper async/event infrastructure. Dispatch task queuing,
-provider routing ETA, and a live external LLM integration need deployment-specific
-wiring. Never commit `.env` or real secrets.
+Login uses username and password.
+
+Send the token using:
+
+`Authorization: Bearer <access_token>`
+
+## API Endpoints
+
+| Method | Endpoint | Purpose |
+|---|---|---|
+| POST | `/api/orders/` | Create an order |
+| GET | `/api/orders/<uuid>/` | Retrieve order details |
+| POST | `/api/orders/<uuid>/status` | Update order status |
+| POST | `/api/riders/<id>/location/` | Update rider location |
+| GET | `/api/riders/<id>/offers` | List rider offers |
+| POST | `/api/riders/<id>/offers/<offer_uuid>/accept` | Accept an offer |
+| POST | `/api/dispatch/orders/<uuid>/start` | Start dispatch |
+| POST | `/api/payments/webhook` | Receive payment events |
+| GET | `/api/orders/<uuid>/track` | Get order tracking information |
+| GET | `/api/tracking/orders/<uuid>/events` | Stream tracking events |
+| POST | `/api/support/ask` | Ask an order-related support question |
+| POST | `/api/eval/actors` | Create evaluation actors |
+
+## Order Lifecycle
+
+`CREATED -> PAYMENT_PENDING -> READY -> DISPATCHING -> ASSIGNED -> PICKED_UP -> DELIVERED`
+
+Cancellation is subject to the transition rules implemented by the backend.
+
+## Payment Webhook
+
+The webhook expects an `X-Webhook-Signature` header containing the lowercase hexadecimal HMAC-SHA256 digest of the exact raw request body, signed with `PAYMENT_WEBHOOK_SECRET`.
+
+Use a separate secret for deployment. Never commit `.env` or real credentials.
+
+## Engineering Limitations
+
+This is a challenge implementation, not a claim of production readiness.
+
+- Dispatch currently needs durable asynchronous queue integration.
+- ETA calculation needs a real routing service.
+- Tracking and SSE need production-grade real-time infrastructure.
+- Support responses are rule-based and grounded in order records; they are not generated by an external AI model.
+- Concurrency behavior should be tested against PostgreSQL under simultaneous requests.
+- Rate limiting, audit logging, and provider-specific webhook integration need further hardening.
+
+Refer to `ARCHITECTURE.md` for the system design.
+Refer to `ARCHITECTURE.md` for the system design.
