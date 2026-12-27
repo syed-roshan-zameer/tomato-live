@@ -71,9 +71,11 @@ class OrderListCreateView(generics.ListCreateAPIView):
         return Response(OrderSerializer(order).data, status=201)
 
 
+
 class OrderDetailView(generics.RetrieveAPIView):
     serializer_class = OrderSerializer
     lookup_field = "id"
+    lookup_url_kwarg = "order_id"
     permission_classes = [permissions.IsAuthenticated]
 
     def get_queryset(self):
@@ -82,7 +84,7 @@ class OrderDetailView(generics.RetrieveAPIView):
         )
         if self.request.user.is_staff:
             return qs
-        return qs.filter(customer=self.request.user)
+        return qs.filter(customer=self.request.user)        
 
 
 class OrderStatusView(APIView):
